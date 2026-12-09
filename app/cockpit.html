@@ -214,7 +214,7 @@ function evProfilePanel(id){let rows=evList().map(e=>({e,g:(e.guests||[]).find(g
 /* ===== V2.9.0 Synchronisierung (optional) =====
    Nur zusätzliche Speicher-Schlüssel (business-cockpit-sync-*). Tresor-Schlüssel und BC-vault-1 bleiben unverändert.
    Hochgeladen wird ausschließlich der bereits verschlüsselte Tresor. Firebase sieht keine Klartextdaten. */
-const SYNC_DEFAULT={apiKey:'',dbUrl:''};
+const SYNC_DEFAULT={apiKey:'AIzaSyCD9wXg2E3EVB3mwoVacibK2LrCuHJZOsw',dbUrl:'https://business-cockpit-sync-default-rtdb.europe-west1.firebasedatabase.app'}; // öffentliche Kennung des Firebase-Projekts (kein Geheimnis, Schutz über Regeln + Verschlüsselung)
 const syncName='business-cockpit-sync-v1',syncBaseName='business-cockpit-sync-base-v1',syncConflictName='business-cockpit-sync-conflict-v1';
 let sy={es:null,token:null,tokenExp:0,busy:Promise.resolve(),state:'',msg:'',pushTimer:null,retryTimer:null,esTimer:null,applying:false,changeId:0,pwWait:null,started:false};
 function syncState(){try{return JSON.parse(localStorage.getItem(syncName))||{}}catch(e){return {}}}
