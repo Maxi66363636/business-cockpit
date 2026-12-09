@@ -1,5 +1,6 @@
 # Baut die Installer für Windows und Mac und legt sie als GitHub-Release ab.
-# Start: einen Tag wie v2.9.0 pushen (Version in package.json vorher anheben).
+# Start: "Run workflow" (oder Tag v* pushen). Ergebnis ist ein Entwurf unter Releases;
+# erst mit "Publish release" bekommen alle das Update.
 name: Release
 on:
   push:
