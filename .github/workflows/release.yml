@@ -8,12 +8,8 @@ on:
 permissions:
   contents: write
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +17,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx electron-builder --publish always
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  # Mac-Version wird auf Linux gebaut (GitHub-Mac-Rechner sind oft überlastet)
+  # und mit rcodesign ad-hoc signiert. Ergebnis: ZIP für Apple Silicon und Intel.
+  mac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: rcodesign installieren
+        run: |
+          curl -sSL -o rc.tgz "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          tar xzf rc.tgz
+          sudo install apple-codesign-*/rcodesign /usr/local/bin/rcodesign
+          rcodesign --version
+      - run: npx electron-builder --mac zip --arm64 --x64 --publish always -c.mac.artifactName='Business-Cockpit-${version}-mac-${arch}.${ext}'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
