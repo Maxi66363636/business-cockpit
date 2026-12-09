@@ -41,6 +41,12 @@ jobs:
           tar xzf rc.tgz
           sudo install apple-codesign-*/rcodesign /usr/local/bin/rcodesign
           rcodesign --version
+      - name: Release anlegen (falls noch nicht da)
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target "$GITHUB_SHA" --title "$V" --notes "Business Cockpit $V"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npx electron-builder --mac zip --arm64 --x64 --publish always -c.mac.artifactName='Business-Cockpit-${version}-mac-${arch}.${ext}'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
