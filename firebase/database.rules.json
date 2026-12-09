@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        "vault": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['rev', 'vault']) && newData.child('rev').isNumber() && newData.child('rev').val() === (data.exists() ? data.child('rev').val() + 1 : 1) && newData.child('vault').isString() && newData.child('vault').val().length < 9000000",
+          "rev": {
+            ".validate": true
+          },
+          "vault": {
+            ".validate": true
+          },
+          "device": {
+            ".validate": "newData.isString() && newData.val().length < 100"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
