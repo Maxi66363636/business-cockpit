@@ -37,7 +37,7 @@
         "provider": "github",
         "owner": "Maxi66363636",
         "repo": "business-cockpit",
-        "releaseType": "draft"
+        "releaseType": "release"
       }
     ],
     "win": {

@@ -1,6 +1,5 @@
 # Baut die Installer für Windows und Mac und legt sie als GitHub-Release ab.
-# Start: "Run workflow" (oder Tag v* pushen). Ergebnis ist ein Entwurf unter Releases;
-# erst mit "Publish release" bekommen alle das Update.
+# Start: Version in package.json anheben, dann unter Actions "Release" -> "Run workflow".
 name: Release
 on:
   push:
@@ -13,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-14]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
