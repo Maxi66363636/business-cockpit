@@ -8,7 +8,8 @@ Electron-Hülle um `app/cockpit.html` (das unveränderte Cockpit).
   Updates und Deinstallation löschen diesen Ordner nicht.
 - Automatische Sicherungen: verschlüsselter Tresor wird beim Start (+20 s), alle 30 min und beim Schließen
   nach `Sicherungen/` kopiert (letzte 30). Wiederherstellen über „Backup wiederherstellen“ im Cockpit.
-- Updates: electron-updater über GitHub Releases (`publish` in package.json und `GITHUB_OWNER` in main.js).
+- Cockpit-Updates (Mac und Windows): Die App lädt beim Start und alle 2 Stunden `index.html` vom Web-Link (GitHub Pages), prüft sie (Tresor-Schlüssel, Format, höhere Version im `<title>`) und legt sie in `Cockpit-Web/` im Datenordner ab. Geladen wird immer per file://, daher bleibt der Speicher derselbe. Für eine neue Cockpit-Version reicht also ein Merge auf main (Web-Link-Workflow); kein Release nötig.
+- App-Hülle (main.js): Windows aktualisiert sich über GitHub Releases (electron-updater). Ein neues Release braucht es nur, wenn sich main.js/Electron ändert.
   Windows installiert automatisch; Mac (ohne Apple-Signatur) zeigt einen Hinweis mit Download-Link.
 
 ## Neue Version veröffentlichen

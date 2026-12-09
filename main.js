@@ -3,7 +3,7 @@
 // Die Cockpit-Datei (app/cockpit.html) bleibt unverändert: gleiche Speicher-Schlüssel,
 // gleiche Verschlüsselung (BC-vault-1). Daten liegen nur lokal auf diesem Rechner.
 
-const { app, BrowserWindow, Menu, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, session, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -21,6 +21,79 @@ const UPDATES_CONFIGURED = GITHUB_OWNER !== 'DEIN-GITHUB-NAME';
 app.setName(APP_NAME);
 app.setPath('userData', path.join(app.getPath('appData'), APP_NAME));
 const BACKUP_DIR = path.join(app.getPath('userData'), 'Sicherungen');
+
+// ---------- Cockpit-Updates ohne Download ----------
+// Die App holt sich die neueste Cockpit-Seite vom Web-Link und legt sie lokal ab.
+// Geladen wird immer als lokale Datei (file://). Dadurch bleibt der Speicher
+// (localStorage, Tresor) derselbe wie bisher – egal ob die mitgelieferte oder die
+// geladene Seite angezeigt wird. Offline läuft immer die zuletzt geladene Version.
+const WEB_URL = (!app.isPackaged && process.env.BC_WEB_URL) || `https://${GITHUB_OWNER.toLowerCase()}.github.io/${GITHUB_REPO}/index.html`;
+const WEB_DIR = path.join(app.getPath('userData'), 'Cockpit-Web');
+const WEB_FILE = path.join(WEB_DIR, 'cockpit.html');
+const BUNDLED_FILE = path.join(__dirname, 'app', 'cockpit.html');
+let shownVersion = null;
+
+function pageVersion(html) {
+  const m = /<title>Business Cockpit V(\d+)\.(\d+)\.(\d+)<\/title>/.exec(html || '');
+  return m ? [+m[1], +m[2], +m[3]] : null;
+}
+function newer(a, b) { // ist a neuer als b?
+  if (!a) return false;
+  if (!b) return true;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+function vText(v) { return v ? v.join('.') : '?'; }
+function looksValid(html) {
+  // Nur echte Cockpit-Seiten mit unverändertem Tresor-Schlüssel übernehmen.
+  return typeof html === 'string' && html.length > 20000 && html.length < 10_000_000 &&
+    html.includes(VAULT_KEY) && html.includes('BC-vault-1') && !!pageVersion(html);
+}
+function readSafe(f) { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } }
+
+// Welche Seite wird geöffnet? Die neuere von "mitgeliefert" und "zuletzt geladen".
+function pickPage() {
+  const bundled = pageVersion(readSafe(BUNDLED_FILE));
+  const cachedHtml = readSafe(WEB_FILE);
+  const cached = looksValid(cachedHtml) ? pageVersion(cachedHtml) : null;
+  if (newer(cached, bundled)) return { file: WEB_FILE, version: cached };
+  return { file: BUNDLED_FILE, version: bundled };
+}
+
+async function checkWebUpdate(manual) {
+  try {
+    const res = await net.fetch(`${WEB_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const html = await res.text();
+    if (!looksValid(html)) throw new Error('Ungültige Seite');
+    const v = pageVersion(html);
+    if (!newer(v, shownVersion)) {
+      if (manual) dialog.showMessageBox(win, { type: 'info', message: 'Du hast die neueste Version.', detail: `Version ${vText(shownVersion)}` });
+      return;
+    }
+    fs.mkdirSync(WEB_DIR, { recursive: true });
+    const tmp = WEB_FILE + '.neu';
+    fs.writeFileSync(tmp, html);
+    fs.renameSync(tmp, WEB_FILE);
+    if (!win || win.isDestroyed()) return;
+    const r = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Jetzt aktualisieren', 'Später'],
+      defaultId: 0,
+      message: `Neue Version ${vText(v)} ist da`,
+      detail: 'Nichts herunterladen, nichts installieren. Deine Daten bleiben erhalten. Bei "Später" kommt sie beim nächsten Start.'
+    });
+    if (r.response === 0 && win && !win.isDestroyed()) {
+      await autoBackup();
+      closeChecked = false;
+      shownVersion = v;
+      win.loadFile(WEB_FILE);
+    }
+  } catch (err) {
+    console.error('Cockpit-Update nicht möglich:', err);
+    if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Update-Prüfung nicht möglich', detail: 'Bitte Internetverbindung prüfen und später erneut versuchen.' });
+  }
+}
 
 let win = null;
 let closeChecked = false;
@@ -51,6 +124,10 @@ function start() {
   createWindow();
   setupUpdates();
   setInterval(autoBackup, 30 * 60 * 1000);
+  if (UPDATES_CONFIGURED) {
+    setTimeout(() => checkWebUpdate(false), 5 * 1000);
+    setInterval(() => checkWebUpdate(false), 2 * 60 * 60 * 1000);
+  }
 }
 
 function createWindow() {
@@ -70,7 +147,9 @@ function createWindow() {
     }
   });
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'app', 'cockpit.html'));
+  const page = pickPage();
+  shownVersion = page.version;
+  win.loadFile(page.file);
 
   // Keine fremden Seiten im App-Fenster; Links öffnen im normalen Browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -129,10 +208,11 @@ let manualCheck = false;
 
 function setupUpdates() {
   if (!app.isPackaged || !UPDATES_CONFIGURED) return;
-  updater = require('electron-updater').autoUpdater;
-  // Auf dem Mac funktioniert das automatische Einspielen nur mit Apple-Signatur.
-  // Ohne Signatur: Hinweis mit Link zur neuen Version.
+  // Mac: Das Cockpit selbst aktualisiert sich über den Web-Link (siehe oben).
+  // Die App-Hülle ohne Apple-Signatur könnte sich nicht selbst ersetzen, daher hier kein Hinweis.
   const isMac = process.platform === 'darwin';
+  if (isMac) return;
+  updater = require('electron-updater').autoUpdater;
   updater.autoDownload = !isMac;
   updater.autoInstallOnAppQuit = !isMac;
 
@@ -177,16 +257,9 @@ function setupUpdates() {
 }
 
 function checkManually() {
-  if (!updater) {
-    dialog.showMessageBox(win, {
-      type: 'info',
-      message: `Version ${app.getVersion()}`,
-      detail: 'Automatische Updates sind in dieser Version noch nicht eingerichtet.'
-    });
-    return;
-  }
-  manualCheck = true;
-  updater.checkForUpdates().catch(() => {});
+  if (!UPDATES_CONFIGURED) return;
+  checkWebUpdate(true);
+  if (updater) updater.checkForUpdates().catch(() => {});
 }
 
 // ---------- Menü ----------

@@ -1,4 +1,6 @@
 # Baut die Installer für Windows und Mac und legt sie als GitHub-Release ab.
+# Nur nötig, wenn sich die App-Hülle (main.js, Electron) ändert. Neue Cockpit-Versionen
+# kommen über den Web-Link automatisch in die Apps.
 # Start: Version in package.json anheben, dann unter Actions "Release" -> "Run workflow".
 name: Release
 on:
